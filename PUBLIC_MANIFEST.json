@@ -1143,8 +1143,8 @@
     },
     {
       "path": "scripts/handoff.py",
-      "sha256": "8bf5a1d4fe2bb57e67d17ea39edb22607b769cdf2e2660208205cab903f8c9f4",
-      "bytes": 18192
+      "sha256": "c64956afba4eec050c2f8974b4044b1df78e8320bea5e42face05a08f1ce4b3d",
+      "bytes": 18613
     },
     {
       "path": "tests/reference/MANIFEST.json",
@@ -1868,8 +1868,8 @@
     },
     {
       "path": "tests/test_handoff_restore.py",
-      "sha256": "f13dc7b4090e43619d8473ef6584e7ee8701e5f3c5522dac88a94950094f4752",
-      "bytes": 13045
+      "sha256": "a4d66cf94bc031ce95c32d4feea009a1a9f8b09099c67fa50334652b7510c65f",
+      "bytes": 15203
     },
     {
       "path": "uv.lock",

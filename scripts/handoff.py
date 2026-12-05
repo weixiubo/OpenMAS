@@ -183,8 +183,17 @@ def restore_file(path: Path, row: dict[str, Any], objects: Path) -> None:
     if path.exists():
         if not path.is_file() or sha256(path) != row["sha256"]:
             raise ValueError(f"Existing modified file: {path}")
-    else:
-        shutil.copyfile(objects / row["sha256"], path)
+        apply_file_metadata(path, row)
+        return
+    with tempfile.TemporaryDirectory(prefix=".handoff-file-", dir=path.parent) as staging:
+        candidate = Path(staging) / "file"
+        shutil.copyfile(objects / row["sha256"], candidate)
+        apply_file_metadata(candidate, row)
+        # Publish the complete file without replacing a destination created during the copy.
+        os.link(candidate, path)
+
+
+def apply_file_metadata(path: Path, row: dict[str, Any]) -> None:
     path.chmod(row["mode"])
     if row["mtime_ns"]:
         os.utime(path, ns=(row["mtime_ns"], row["mtime_ns"]))

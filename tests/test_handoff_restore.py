@@ -1,14 +1,19 @@
 """End-to-end restoration tests for the offline artifact interface."""
 
+import errno
 import gzip
 import hashlib
 import io
 import json
 import os
+import runpy
+import shutil
 import subprocess
 import sys
 import tarfile
 from pathlib import Path
+
+import pytest
 
 CLIENT = Path(__file__).with_name("handoff_client.py")
 if not CLIENT.exists():
@@ -342,3 +347,54 @@ def test_history_symlink_cannot_redirect_restoration(tmp_path):
     assert result.returncode == 2
     assert (outside / "record.txt").read_text() == "retain local content\n"
     assert sorted(p.name for p in outside.iterdir()) == ["record.txt"]
+
+
+def test_interrupted_materialization_resumes_offline(tmp_path, monkeypatch):
+    root, catalog, contents = sample(tmp_path)
+    restored = root / "snapshot/data/内容.txt"
+    restore_main = runpy.run_path(str(CLIENT))["main"]
+    copyfile = shutil.copyfile
+
+    def interrupted_copy(source, destination, *args, **kwargs):
+        if Path(source).parent == root / ".handoff-objects":
+            Path(destination).write_bytes(contents[:4])
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return copyfile(source, destination, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            sys, "argv", [str(CLIENT), "restore", "--root", str(root), "--catalog", str(catalog), "--offline"]
+        )
+        patch.setattr(shutil, "copyfile", interrupted_copy)
+        with pytest.raises(OSError) as error:
+            restore_main()
+        assert error.value.errno == errno.ENOSPC
+    assert not restored.exists()
+    assert not list(restored.parent.iterdir())
+    retry = call(root, catalog)
+    assert retry.returncode == 0, retry.stderr
+    assert restored.read_bytes() == contents
+    assert call(root, catalog, "verify").returncode == 0
+
+
+def test_materialization_preserves_file_created_during_copy(tmp_path, monkeypatch):
+    root, catalog, contents = sample(tmp_path)
+    restored = root / "snapshot/data/内容.txt"
+    restore_main = runpy.run_path(str(CLIENT))["main"]
+    link = os.link
+
+    def concurrent_link(source, destination):
+        assert Path(destination) == restored
+        assert Path(source).read_bytes() == contents
+        restored.write_bytes(b"local work")
+        return link(source, destination)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            sys, "argv", [str(CLIENT), "restore", "--root", str(root), "--catalog", str(catalog), "--offline"]
+        )
+        patch.setattr(os, "link", concurrent_link)
+        with pytest.raises(FileExistsError):
+            restore_main()
+    assert restored.read_bytes() == b"local work"
+    assert list(restored.parent.iterdir()) == [restored]
