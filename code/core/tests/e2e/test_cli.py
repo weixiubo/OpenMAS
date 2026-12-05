@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import zipfile
 from pathlib import Path
 
+import pytest
 import yaml
 from typer.testing import CliRunner
 
 from openagora.cli.app import app
+from openagora.utils.artifacts import export_run_bundle
 
 
 def test_cli_run_replay_eval_template_doctor_manifest_export(tmp_path) -> None:
@@ -105,7 +109,11 @@ def test_cli_run_replay_eval_template_doctor_manifest_export(tmp_path) -> None:
         ["export", "--run-id", run_id, "--config", str(cfg_path), "--output", str(export_path)],
     )
     assert export_result.exit_code == 0
-    assert export_path.exists()
+    with zipfile.ZipFile(export_path) as bundle:
+        hashes = json.loads(bundle.read(f"{run_id}/hashes.json"))["hashes"]
+        assert set(hashes) == {"events.jsonl", "manifest.json", "result.json"}
+        for name, digest in hashes.items():
+            assert hashlib.sha256(bundle.read(f"{run_id}/{name}")).hexdigest() == digest
 
     eval_result = runner.invoke(app, ["eval", "--suite", "qa_mini", "--config", str(cfg_path)])
     assert eval_result.exit_code == 0
@@ -157,3 +165,44 @@ def test_manifest_compare_reports_different_fingerprints_as_mismatch(tmp_path: P
     assert report["fingerprint_match"] is False
     assert report["status"] == "mismatch"
     assert comparison.exit_code != 0
+
+
+def test_bundle_export_failure_preserves_previous_bundle(tmp_path, monkeypatch) -> None:
+    sources = {
+        "manifest_path": tmp_path / "manifest.json",
+        "events_path": tmp_path / "events.jsonl",
+        "result_path": tmp_path / "result.json",
+    }
+    for path in sources.values():
+        path.write_text("{}\n", encoding="utf-8")
+    output = tmp_path / "bundle.zip"
+    export_run_bundle(run_id="fixture", output_path=output, **sources)
+    before = output.read_bytes()
+    original_write = zipfile.ZipFile.write
+
+    def fail_on_result(archive, filename, *args, **kwargs):
+        if filename == sources["result_path"]:
+            raise OSError("simulated write failure")
+        return original_write(archive, filename, *args, **kwargs)
+
+    monkeypatch.setattr(zipfile.ZipFile, "write", fail_on_result)
+    with pytest.raises(OSError, match="simulated write failure"):
+        export_run_bundle(run_id="fixture", output_path=output, **sources)
+
+    assert output.read_bytes() == before
+    assert set(tmp_path.iterdir()) == {output, *sources.values()}
+
+
+def test_bundle_export_rejects_output_that_is_a_source(tmp_path) -> None:
+    manifest = tmp_path / "manifest.json"
+    events = tmp_path / "events.jsonl"
+    result = tmp_path / "result.json"
+    for path in (manifest, events, result):
+        path.write_text("{}\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="must not overwrite"):
+        export_run_bundle(
+            run_id="fixture", output_path=result, manifest_path=manifest,
+            events_path=events, result_path=result,
+        )
+    assert result.read_text(encoding="utf-8") == "{}\n"

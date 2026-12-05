@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import zipfile
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from openagora.types import RunResult
 from openagora.utils.hash_utils import sha256_file, sha256_json
@@ -52,15 +53,30 @@ def export_run_bundle(
     output_path: Path,
 ) -> Path:
     """Export run bundle to zip including hash manifest."""
+    sources = {
+        "manifest.json": manifest_path,
+        "events.jsonl": events_path,
+        "result.json": result_path,
+    }
+    if output_path.resolve() in (path.resolve() for path in sources.values()):
+        raise ValueError("Export output must not overwrite a run artifact")
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    hashes = build_file_hashes([manifest_path, events_path, result_path])
+    hashes = {name: sha256_file(str(path)) for name, path in sources.items()}
     hash_blob = json.dumps({"hashes": hashes}, ensure_ascii=False, indent=2)
 
-    with zipfile.ZipFile(output_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.write(manifest_path, arcname=f"{run_id}/manifest.json")
-        zf.write(events_path, arcname=f"{run_id}/events.jsonl")
-        zf.write(result_path, arcname=f"{run_id}/result.json")
-        zf.writestr(f"{run_id}/hashes.json", hash_blob)
+    staged_path: Path | None = None
+    try:
+        with NamedTemporaryFile(dir=output_path.parent, prefix=".export-", delete=False) as staged:
+            staged_path = Path(staged.name)
+            with zipfile.ZipFile(staged, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for name, path in sources.items():
+                    zf.write(path, arcname=f"{run_id}/{name}")
+                zf.writestr(f"{run_id}/hashes.json", hash_blob)
+        staged_path.replace(output_path)
+    finally:
+        if staged_path is not None:
+            staged_path.unlink(missing_ok=True)
 
     return output_path
 
