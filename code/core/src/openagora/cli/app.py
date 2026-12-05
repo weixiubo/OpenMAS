@@ -213,19 +213,22 @@ def manifest_verify_command(
             "event_count": integrity["event_count"],
             "redacted_hits": integrity["redacted_hits"],
             "prompt_truncations": integrity["prompt_truncations"],
-            "status": "ok" if config_match else "mismatch",
         }
 
+        fingerprint_match = True
         if compare_run_id:
             other_run = _require_run(store, compare_run_id)
             other_result = read_run_result(Path(str(other_run["result_path"])))
             other_fp = fingerprint_run_result(other_result)
             payload["compare_run_id"] = compare_run_id
             payload["compare_fingerprint"] = other_fp
-            payload["fingerprint_match"] = fingerprint == other_fp
+            fingerprint_match = fingerprint == other_fp
+            payload["fingerprint_match"] = fingerprint_match
 
+        matches = config_match and fingerprint_match
+        payload["status"] = "ok" if matches else "mismatch"
         typer.echo(json.dumps(payload, ensure_ascii=False))
-        if not config_match:
+        if not matches:
             raise typer.Exit(code=int(ExitCode.VALIDATION_ERROR))
     except typer.Exit:
         raise

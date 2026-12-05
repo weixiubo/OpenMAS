@@ -117,3 +117,43 @@ def test_cli_run_replay_eval_template_doctor_manifest_export(tmp_path) -> None:
 
     gaia_eval_result = runner.invoke(app, ["eval", "--suite", "gaia_mini", "--config", str(cfg_path)])
     assert gaia_eval_result.exit_code == 0
+
+
+def test_manifest_compare_reports_different_fingerprints_as_mismatch(tmp_path: Path) -> None:
+    config = tmp_path / "config.yaml"
+    other_config = tmp_path / "other.yaml"
+    payload = {
+        "provider": {"provider_mode": "mock"},
+        "paths": {
+            "db_path": str(tmp_path / "openagora.db"),
+            "artifacts_dir": str(tmp_path / "artifacts"),
+        },
+        "task": {"task_id": "first", "prompt": "What is 2 + 3?", "metadata": {"reference_answer": "5"}},
+    }
+    config.write_text(yaml.safe_dump(payload), encoding="utf-8")
+    payload["task"] = {"task_id": "second", "prompt": "What is 3 + 4?", "metadata": {"reference_answer": "7"}}
+    other_config.write_text(yaml.safe_dump(payload), encoding="utf-8")
+
+    runner = CliRunner()
+    first = runner.invoke(app, ["run", "--config", str(config)])
+    second = runner.invoke(app, ["run", "--config", str(other_config)])
+    assert first.exit_code == second.exit_code == 0
+    comparison = runner.invoke(
+        app,
+        [
+            "manifest",
+            "verify",
+            "--config",
+            str(config),
+            "--run-id",
+            json.loads(first.stdout)["run_id"],
+            "--compare-run-id",
+            json.loads(second.stdout)["run_id"],
+        ],
+    )
+
+    report = json.loads(comparison.stdout)
+    assert report["config_hash_match"] is True
+    assert report["fingerprint_match"] is False
+    assert report["status"] == "mismatch"
+    assert comparison.exit_code != 0

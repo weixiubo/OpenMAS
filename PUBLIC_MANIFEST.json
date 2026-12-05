@@ -108,8 +108,8 @@
     },
     {
       "path": "code/core/src/openagora/cli/app.py",
-      "sha256": "b6eefa7b74256103bb915e3eb81c02f88a099c1ab2c5b38925f23f1623cd1450",
-      "bytes": 16550
+      "sha256": "a0f1387e4c8ba3017717380341539b8ee79763cd310e3c2f16e8b92ab6856cdf",
+      "bytes": 16681
     },
     {
       "path": "code/core/src/openagora/cli/preflight.py",
@@ -338,8 +338,8 @@
     },
     {
       "path": "code/core/tests/e2e/test_cli.py",
-      "sha256": "6d443c37d763ce13eefc25e9725815aab47546e7b83dfc7821d584fc6f6a2dd6",
-      "bytes": 4193
+      "sha256": "9b09fefc978dedc0d7060b7fbbefc992d9a7a341594b60fb8f0816123e0e51f1",
+      "bytes": 5687
     },
     {
       "path": "code/core/tests/e2e/test_portable_commands.py",
