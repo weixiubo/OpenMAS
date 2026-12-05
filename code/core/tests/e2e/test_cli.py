@@ -202,7 +202,10 @@ def test_bundle_export_rejects_output_that_is_a_source(tmp_path) -> None:
 
     with pytest.raises(ValueError, match="must not overwrite"):
         export_run_bundle(
-            run_id="fixture", output_path=result, manifest_path=manifest,
-            events_path=events, result_path=result,
+            run_id="fixture",
+            output_path=result,
+            manifest_path=manifest,
+            events_path=events,
+            result_path=result,
         )
     assert result.read_text(encoding="utf-8") == "{}\n"

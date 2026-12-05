@@ -338,8 +338,8 @@
     },
     {
       "path": "code/core/tests/e2e/test_cli.py",
-      "sha256": "9a516e88e623f828a3246e96863be7cb08a6be449d306469b4079260a7ecc02d",
-      "bytes": 7741
+      "sha256": "d0b942d7c4612177315ae44da969e98e47bf83a7c6a01bf144a86d4091219582",
+      "bytes": 7777
     },
     {
       "path": "code/core/tests/e2e/test_portable_commands.py",
