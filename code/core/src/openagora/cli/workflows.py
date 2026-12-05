@@ -30,9 +30,15 @@ def run_experiment(payload: dict[str, Any], config: str, paths: ResourcePaths, *
 
     cfg = resolve_stage(payload, Path(config).resolve(), paths)
     problems = stage_problems(cfg)
+    output = Path(str(cfg.output))
     if check_only:
         if not problems:
-            problems = _missing_stage_images(Path(cfg.tasks), Path(str(cfg.output)), limit=cfg.limit, resume=cfg.resume)
+            boundary_problem = _resume_boundary_problem(output) if cfg.resume else None
+            problems = (
+                [boundary_problem]
+                if boundary_problem
+                else _missing_stage_images(Path(cfg.tasks), output, limit=cfg.limit, resume=cfg.resume)
+            )
         return {
             "status": "missing_requirements" if problems else "ok",
             "paths": paths.as_strings(),
@@ -41,9 +47,27 @@ def run_experiment(payload: dict[str, Any], config: str, paths: ResourcePaths, *
         }
     if problems:
         raise ExternalDependencyError("; ".join(problems), code="resource_preflight_failed", retryable=False)
-    with _own_stage_output(Path(str(cfg.output))):
+    with _own_stage_output(output):
+        boundary_problem = _resume_boundary_problem(output) if cfg.resume else None
+        if boundary_problem:
+            raise ConfigurationError(boundary_problem, code="stage_output_unterminated")
         result: dict[str, Any] = execute_stage(cfg)
     return result
+
+
+def _resume_boundary_problem(output: Path) -> str | None:
+    if not output.is_file():
+        return None
+    with output.open("rb") as records:
+        if records.seek(0, 2) == 0:
+            return None
+        records.seek(-1, 2)
+        if records.read(1) == b"\n":
+            return None
+    return (
+        f"Existing stage output does not end with a newline: {output}. "
+        "Preserve the original and validate the last record before resuming."
+    )
 
 
 def _missing_stage_images(tasks_path: Path, output: Path, *, limit: int, resume: bool) -> list[str]:

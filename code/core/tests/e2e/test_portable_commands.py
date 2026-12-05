@@ -252,3 +252,56 @@ def test_stage_doctor_checks_selected_images_without_starting_a_run(tmp_path, mo
     resumed = runner.invoke(app, args)
     assert resumed.exit_code == 0, resumed.output
     assert not (tmp_path / "runs").exists()
+
+
+def test_cli_rejects_unterminated_resume_before_appending(tmp_path, monkeypatch):
+    from openagora_experiments.egor import job
+
+    config = tmp_path / "stage.yaml"
+    output = tmp_path / "result.jsonl"
+    prior = b'{"source_id":"fixture","task_id":"1","status":"ok"}'
+    output.write_bytes(prior)
+    config.write_text(
+        yaml.safe_dump(
+            {
+                "workflow": "egor-stage",
+                "stage": "baseline",
+                "tasks": "tasks.jsonl",
+                "model_path": "model",
+                "model_name": "fixture",
+                "model_revision": "fixture-v1",
+                "output": str(output),
+                "resume": True,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "tasks.jsonl").write_text(
+        json.dumps({"task_id": "1", "source_id": "fixture", "question": "2+3?", "answer": "5", "image_path": "1.png"})
+        + "\n",
+        encoding="utf-8",
+    )
+    calls = []
+
+    def execute(cfg):
+        calls.append(cfg)
+        with output.open("ab") as records:
+            records.write(b'{"source_id":"fixture","task_id":"2","status":"ok"}\n')
+        return {"attempted": 1, "successful": 1}
+
+    monkeypatch.setattr(job, "stage_problems", lambda cfg: [])
+    monkeypatch.setattr(job, "execute_stage", execute)
+    runner = CliRunner()
+    failed = runner.invoke(app, ["run", "--config", str(config)])
+    assert failed.exit_code == 2, failed.output
+    assert json.loads(failed.stderr)["code"] == "stage_output_unterminated"
+    doctor = runner.invoke(app, ["doctor", "--config", str(config)])
+    assert doctor.exit_code == 3, doctor.output
+    assert "does not end with a newline" in doctor.stdout
+    assert output.read_bytes() == prior and not calls
+
+    output.write_bytes(prior + b"\n")
+    resumed = runner.invoke(app, ["run", "--config", str(config)])
+    assert resumed.exit_code == 0, resumed.output
+    assert len(calls) == 1
+    assert [json.loads(row)["task_id"] for row in output.read_bytes().splitlines()] == ["1", "2"]

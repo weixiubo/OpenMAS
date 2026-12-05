@@ -35,7 +35,11 @@ checkpoint, task inputs and output location described in
 [resources](../docs/RESOURCES.md), and assign a distinct run ID. The configured
 runtime records the source and inputs used by that experiment. Concurrent
 CLI runs must use distinct output manifests. If another process holds the
-output lock, wait for it to finish or select a different output.
+output lock, wait for it to finish or select a different output. If a resumed
+JSONL output lacks its final newline, the CLI stops before appending. Preserve
+the original result and its adjacent manifest. If the final record is complete,
+restore the missing newline in a working copy and resume with the copied
+manifest. If the final record is truncated, do not treat it as a completed task.
 
 Workflow regression comparisons run through
 `uv run --no-sync python scripts/check_historical.py`. Their original producer
