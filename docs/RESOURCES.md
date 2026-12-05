@@ -38,7 +38,8 @@ configured stage. OpenAI clients use the separate `services` group.
 but whose content has no matching catalog checksum. A null checksum denotes
 unspecified identity. Experiment manifests bind the actual selected inputs.
 Diagnostics inspect files and configuration without loading models or starting
-services.
+services. For EGOR stages, they check that images referenced by pending tasks
+in the selected subset are present.
 
 ## Archived research resources
 

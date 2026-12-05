@@ -161,6 +161,14 @@ def test_configured_stage_cli_rejects_parallel_writers(tmp_path, monkeypatch):
     from openagora.core.errors import ConfigurationError
 
     output = tmp_path / "records.jsonl"
+    (tmp_path / "fixture.png").write_bytes(b"fixture")
+    (tmp_path / "tasks.jsonl").write_text(
+        json.dumps(
+            {"task_id": "1", "source_id": "fixture", "question": "2+3?", "image_path": "fixture.png", "answer": "5"}
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     cfg_path = tmp_path / "config.yaml"
     payload = {
         "stage": "baseline",
@@ -200,3 +208,47 @@ def test_configured_stage_cli_rejects_parallel_writers(tmp_path, monkeypatch):
         assert first.result(timeout=10) == {"attempted": 1, "successful": 1}
     assert output.read_text(encoding="utf-8") == "first result\n"
     assert run_experiment(payload, str(cfg_path), paths, check_only=False)["successful"] == 1
+
+
+def test_stage_doctor_checks_selected_images_without_starting_a_run(tmp_path, monkeypatch):
+    from openagora_experiments.egor import job
+
+    tasks = tmp_path / "tasks.jsonl"
+    records = [
+        {"task_id": str(i), "source_id": "fixture", "question": "2+3?", "image_path": f"row-{i}.png", "answer": "5"}
+        for i in range(2)
+    ]
+    tasks.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
+    config = tmp_path / "stage.yaml"
+    payload = {
+        "workflow": "egor-stage",
+        "stage": "baseline",
+        "tasks": "tasks.jsonl",
+        "model_path": "model",
+        "model_name": "fixture",
+        "model_revision": "fixture-v1",
+        "limit": 1,
+    }
+    config.write_text(yaml.safe_dump(payload), encoding="utf-8")
+    monkeypatch.setattr(job, "stage_problems", lambda cfg: [])
+    runner = CliRunner()
+    args = ["doctor", "--config", str(config), "--runs-dir", str(tmp_path / "runs")]
+    missing = runner.invoke(app, args)
+    assert missing.exit_code == 3, missing.output
+    problems = json.loads(missing.stdout)["problems"]
+    assert any("row-0.png" in problem for problem in problems)
+    assert all("row-1.png" not in problem for problem in problems)
+
+    (tmp_path / "row-0.png").write_bytes(b"fixture; diagnostics only check file presence")
+    available = runner.invoke(app, args)
+    assert available.exit_code == 0, available.output
+    assert not (tmp_path / "runs").exists()
+
+    (tmp_path / "row-0.png").unlink()
+    (tmp_path / "row-1.png").write_bytes(b"remaining fixture image")
+    output = tmp_path / "existing.jsonl"
+    output.write_text(json.dumps({"source_id": "fixture", "task_id": "0", "status": "ok"}) + "\n", encoding="utf-8")
+    config.write_text(yaml.safe_dump({**payload, "limit": 2, "resume": True, "output": str(output)}), encoding="utf-8")
+    resumed = runner.invoke(app, args)
+    assert resumed.exit_code == 0, resumed.output
+    assert not (tmp_path / "runs").exists()

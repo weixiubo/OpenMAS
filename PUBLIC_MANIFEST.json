@@ -123,8 +123,8 @@
     },
     {
       "path": "code/core/src/openagora/cli/workflows.py",
-      "sha256": "a48a196b52cb09249c21acfe03f5b385e1f999e8d1b419a6ab66282b4d33727c",
-      "bytes": 2448
+      "sha256": "9bec2547154573ec66d47f8257bd629218c0e8a3e3fa714b38181f75897bc0f0",
+      "bytes": 3441
     },
     {
       "path": "code/core/src/openagora/config/__init__.py",
@@ -343,8 +343,8 @@
     },
     {
       "path": "code/core/tests/e2e/test_portable_commands.py",
-      "sha256": "749bc2f82859d3c21905c08ceed3dc41e9e271bf3a756ea4424d89148d9758c5",
-      "bytes": 8150
+      "sha256": "79eea593b613c4cfe9186dffe8e57f98f12a857854d35d396ab9798a2c8c8891",
+      "bytes": 10423
     },
     {
       "path": "code/core/tests/integration/fixtures/engine_behavior_812f3e2.json",
@@ -1038,8 +1038,8 @@
     },
     {
       "path": "docs/RESOURCES.md",
-      "sha256": "5106bbbc5eacaae03e8296152877ecb3b17fcc2866cc50c1276c723ed18b51fd",
-      "bytes": 2224
+      "sha256": "1c826a111bcb51f899e78c6a9589ecc9a83aae253ec2be7e7f490e49ca89aca4",
+      "bytes": 2328
     },
     {
       "path": "docs/TEST_MIGRATION.json",

@@ -31,6 +31,8 @@ def run_experiment(payload: dict[str, Any], config: str, paths: ResourcePaths, *
     cfg = resolve_stage(payload, Path(config).resolve(), paths)
     problems = stage_problems(cfg)
     if check_only:
+        if not problems:
+            problems = _missing_stage_images(Path(cfg.tasks), Path(str(cfg.output)), limit=cfg.limit, resume=cfg.resume)
         return {
             "status": "missing_requirements" if problems else "ok",
             "paths": paths.as_strings(),
@@ -42,6 +44,26 @@ def run_experiment(payload: dict[str, Any], config: str, paths: ResourcePaths, *
     with _own_stage_output(Path(str(cfg.output))):
         result: dict[str, Any] = execute_stage(cfg)
     return result
+
+
+def _missing_stage_images(tasks_path: Path, output: Path, *, limit: int, resume: bool) -> list[str]:
+    from openagora_experiments.egor.runner import load_successful_stage_records, load_tasks
+
+    tasks = load_tasks(tasks_path)
+    completed = load_successful_stage_records(output) if resume and output.is_file() else {}
+    missing: set[Path] = set()
+    for task in tasks[:limit] if limit else tasks:
+        if (task.source_id, task.task_id) in completed:
+            continue
+        image = Path(task.image_path)
+        if not image.is_file():
+            missing.add(image)
+    problems = [
+        f"Task image missing: {path}; restore the images referenced by {tasks_path}" for path in sorted(missing)[:5]
+    ]
+    if len(missing) > 5:
+        problems.append(f"{len(missing) - 5} additional task images missing")
+    return problems
 
 
 @contextmanager
