@@ -83,8 +83,8 @@
     },
     {
       "path": "code/core/pyproject.toml",
-      "sha256": "d2220764be06690e1744fa23c49b3a69a265c536af6205df47368de4010f1b6f",
-      "bytes": 1358
+      "sha256": "ab59a6fc54e081d60e8852229c4db938ffd5d630dd8b8f65e149951671adf012",
+      "bytes": 1361
     },
     {
       "path": "code/core/src/openagora/__init__.py",
@@ -733,8 +733,8 @@
     },
     {
       "path": "code/experiments/pyproject.toml",
-      "sha256": "a2a45e785af5da712462bf55a7ce1ac9d01978d16ff877ece97e02d04207a2d2",
-      "bytes": 668
+      "sha256": "2c4007b58e8c2eeef36b6a05cbb4737bc27f1f3982be72b724e6f929ad3a00b3",
+      "bytes": 671
     },
     {
       "path": "code/experiments/tests/conftest.py",
@@ -1078,7 +1078,7 @@
     },
     {
       "path": "pyproject.toml",
-      "sha256": "637848c3439dc1b0e7777aade2714052087a70d124493a58af03ebec44a70fa9",
+      "sha256": "7cb282189fd8e8ba4aa6f984f377415abf9f58e0fee030a3285950a60aa77ef1",
       "bytes": 1406
     },
     {
@@ -1873,8 +1873,8 @@
     },
     {
       "path": "uv.lock",
-      "sha256": "8cce9545d8dda825d810a68544bce7dc41c6bbb2db338f43e66f4be938cadbca",
-      "bytes": 158127
+      "sha256": "82f53586b8fa9f89e1dbdb4c7e90661f6d7d48a46226014cac9ee951b9296c1e",
+      "bytes": 158132
     }
   ],
   "material_policy": "Source exports include project code, documentation, tests, regression references and scientific verification resources.",

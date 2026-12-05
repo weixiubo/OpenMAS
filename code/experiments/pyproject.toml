@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.3,<9", "pytest-cov>=5,<7", "pillow>=13,<14"]
+dev = ["pytest>=9.0.3,<10", "pytest-cov>=5,<7", "pillow>=13,<14"]
 
 [build-system]
 requires = ["setuptools>=77", "wheel"]
