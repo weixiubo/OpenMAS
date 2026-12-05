@@ -129,7 +129,7 @@ def eval_command(
         cfg = _load_with_override(config, provider_mode=provider_mode)
         require_run_resources(cfg, evaluation=True)
         engine = _build_engine(cfg)
-        dataset = _load_jsonl(cfg.eval.dataset_path)
+        dataset = _load_jsonl(cfg.eval.dataset_path, limit=cfg.eval.sample_limit)
         rows = _eval_rows(engine, cfg, dataset, suite=suite)
         _write_rows_csv(cfg.eval.output_csv, rows)
         summary = _summarize_rows(rows)
@@ -384,7 +384,7 @@ def _normalized_match(predicted: str, expected: str) -> bool:
     return e in p or p == e
 
 
-def _load_jsonl(path: str) -> list[dict[str, Any]]:
+def _load_jsonl(path: str, *, limit: int) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     with Path(path).open("r", encoding="utf-8") as fp:
         for line in fp:
@@ -392,6 +392,8 @@ def _load_jsonl(path: str) -> list[dict[str, Any]]:
             if not text:
                 continue
             out.append(json.loads(text))
+            if len(out) >= limit:
+                break
     return out
 
 

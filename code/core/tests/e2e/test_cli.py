@@ -252,3 +252,39 @@ def test_manifest_verify_rejects_changes_to_recorded_files(tmp_path, changed, co
     assert payload["status"] == "mismatch"
     field = "compare_artifact_hashes_match" if compare else "artifact_hashes_match"
     assert payload[field] is False
+
+
+@pytest.mark.parametrize("suite", ["qa_mini", "gaia_mini"])
+def test_cli_eval_respects_configured_sample_limit(tmp_path, suite) -> None:
+    dataset = tmp_path / "eval.jsonl"
+    tasks = [
+        {"task_id": f"fixture-{i}", "prompt": "What is 2 + 3?", "metadata": {"reference_answer": "5"}} for i in range(3)
+    ]
+    dataset.write_text("\n\n".join(json.dumps(task) for task in tasks), encoding="utf-8")
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        yaml.safe_dump(
+            {
+                "provider": {"provider_mode": "mock"},
+                "task": tasks[0],
+                "paths": {"db_path": str(tmp_path / "db.sqlite3"), "artifacts_dir": str(tmp_path / "runs")},
+                "eval": {
+                    "dataset_path": str(dataset),
+                    "sample_limit": 2,
+                    "output_csv": str(tmp_path / "rows.csv"),
+                    "output_summary_csv": str(tmp_path / "summary.csv"),
+                    "output_failure_csv": str(tmp_path / "failure.csv"),
+                    "output_manifest_json": str(tmp_path / "manifest.json"),
+                    "output_hashes_json": str(tmp_path / "hashes.json"),
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = CliRunner().invoke(app, ["eval", "--suite", suite, "--config", str(config)])
+    assert result.exit_code == 0, result.output
+    manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["sample_limit"] == manifest["rows"] == 2
+    rows = (tmp_path / "rows.csv").read_text(encoding="utf-8")
+    assert "fixture-0" in rows and "fixture-1" in rows and "fixture-2" not in rows
+    assert len(list((tmp_path / "runs").iterdir())) == 2
