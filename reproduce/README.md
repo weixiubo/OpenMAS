@@ -33,7 +33,9 @@ New model experiments use `openagora run --config`, with
 `configs/egor-stage.yaml` as a starting configuration. Supply the model
 checkpoint, task inputs and output location described in
 [resources](../docs/RESOURCES.md), and assign a distinct run ID. The configured
-runtime records the source and inputs used by that experiment.
+runtime records the source and inputs used by that experiment. Concurrent
+CLI runs must use distinct output manifests. If another process holds the
+output lock, wait for it to finish or select a different output.
 
 Workflow regression comparisons run through
 `uv run --no-sync python scripts/check_historical.py`. Their original producer

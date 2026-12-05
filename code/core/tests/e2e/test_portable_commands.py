@@ -148,3 +148,55 @@ def test_reproduce_option_checks_recomputed_bootstrap(tmp_path):
     invalid = runner.invoke(app, args)
     assert invalid.exit_code == 5
     assert "Invalid SHA-256 record: task_rows.sha256" in invalid.stderr
+
+
+def test_configured_stage_cli_rejects_parallel_writers(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    import pytest
+    from openagora_experiments.egor import job
+
+    from openagora.cli.workflows import run_experiment
+    from openagora.core.errors import ConfigurationError
+
+    output = tmp_path / "records.jsonl"
+    cfg_path = tmp_path / "config.yaml"
+    payload = {
+        "stage": "baseline",
+        "tasks": "tasks.jsonl",
+        "model_path": "model",
+        "model_name": "fixture",
+        "model_revision": "fixture-v1",
+        "output": str(output),
+    }
+    paths = resolve_paths(env={}, home=tmp_path)
+    started = Event()
+    release = Event()
+    calls = []
+
+    def execute(cfg):
+        calls.append(cfg)
+        if len(calls) == 1:
+            started.set()
+            assert release.wait(10)
+        output.write_text("first result\n", encoding="utf-8")
+        return {"attempted": 1, "successful": 1}
+
+    monkeypatch.setattr(job, "stage_problems", lambda cfg: [])
+    monkeypatch.setattr(job, "execute_stage", execute)
+    alternate = {**payload, "output": str(output.with_suffix(".csv"))}
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first = pool.submit(run_experiment, payload, str(cfg_path), paths, check_only=False)
+        try:
+            assert started.wait(10)
+            assert run_experiment(payload, str(cfg_path), paths, check_only=True)["status"] == "ok"
+            for contender in (payload, alternate):
+                with pytest.raises(ConfigurationError, match="Another process is using"):
+                    run_experiment(contender, str(cfg_path), paths, check_only=False)
+            assert len(calls) == 1
+        finally:
+            release.set()
+        assert first.result(timeout=10) == {"attempted": 1, "successful": 1}
+    assert output.read_text(encoding="utf-8") == "first result\n"
+    assert run_experiment(payload, str(cfg_path), paths, check_only=False)["successful"] == 1

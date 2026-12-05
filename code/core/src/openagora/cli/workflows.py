@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from openagora.core.errors import ConfigurationError, ExternalDependencyError
 from openagora.resources import ResourcePaths
 
 
@@ -35,8 +38,27 @@ def run_experiment(payload: dict[str, Any], config: str, paths: ResourcePaths, *
             "problems": problems,
         }
     if problems:
-        from openagora.core.errors import ExternalDependencyError
-
         raise ExternalDependencyError("; ".join(problems), code="resource_preflight_failed", retryable=False)
-    result: dict[str, Any] = execute_stage(cfg)
+    with _own_stage_output(Path(str(cfg.output))):
+        result: dict[str, Any] = execute_stage(cfg)
     return result
+
+
+@contextmanager
+def _own_stage_output(output: Path) -> Iterator[None]:
+    """Serialize configured CLI runs sharing a result or its manifest."""
+    import fcntl
+
+    manifest = output.resolve().with_suffix(".manifest.json")
+    lock_path = manifest.with_suffix(".json.lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    # The file persists so contenders always lock the same inode.
+    with lock_path.open("a", encoding="utf-8") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise ConfigurationError(
+                f"Another process is using the stage manifest {manifest}; wait or select a distinct output.",
+                code="stage_output_busy",
+            ) from exc
+        yield
