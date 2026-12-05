@@ -108,8 +108,8 @@
     },
     {
       "path": "code/core/src/openagora/cli/app.py",
-      "sha256": "5c7a51646947683ec3f66af96440cced1b9864e1b3844915224ea2319a4cbe16",
-      "bytes": 17746
+      "sha256": "99e56ff76c80056f847cd55cd996362845512aa40693e557cf613fa1ce960c9b",
+      "bytes": 18065
     },
     {
       "path": "code/core/src/openagora/cli/preflight.py",
@@ -338,8 +338,8 @@
     },
     {
       "path": "code/core/tests/e2e/test_cli.py",
-      "sha256": "025001f90111b81a4113bc084f8630e5fd44bd24af90440060f5ad78338e0bce",
-      "bytes": 14870
+      "sha256": "38711e5ed328e1c98852273430eaf17e713a8c041bf3008b5e055dee87f5f952",
+      "bytes": 16474
     },
     {
       "path": "code/core/tests/e2e/test_portable_commands.py",
@@ -1013,8 +1013,8 @@
     },
     {
       "path": "docs/ARCHITECTURE.md",
-      "sha256": "ca709c2a6a2b5b932f7975b0a05ca422004ba51e50e4ade522117c114a592aba",
-      "bytes": 2421
+      "sha256": "bede05736110136da6fe4c9fa880226e3f9ee3cf23b37b38a359356ba817a396",
+      "bytes": 2570
     },
     {
       "path": "docs/ARTIFACTS.md",

@@ -367,3 +367,38 @@ def test_cli_export_rejects_changed_records_without_overwriting_bundle(tmp_path)
     assert rejected.exit_code == 5, rejected.output
     assert "do not match the saved hashes" in rejected.stderr
     assert output.read_bytes() == previous
+
+
+def test_simple_eval_rejects_hybrid_judge_without_running_or_writing(tmp_path) -> None:
+    task = {"task_id": "fixture", "prompt": "What is 2 + 3?", "metadata": {"reference_answer": "5"}}
+    dataset = tmp_path / "tasks.jsonl"
+    dataset.write_text(json.dumps(task) + "\n", encoding="utf-8")
+    config = tmp_path / "config.yaml"
+    rows = tmp_path / "rows.csv"
+    rows.write_text("previous report\n", encoding="utf-8")
+    config.write_text(
+        yaml.safe_dump(
+            {
+                "provider": {"provider_mode": "mock"},
+                "paths": {"db_path": str(tmp_path / "run.db"), "artifacts_dir": str(tmp_path / "artifacts")},
+                "task": task,
+                "eval": {
+                    "dataset_path": str(dataset),
+                    "judge_mode": "hybrid",
+                    "output_csv": str(rows),
+                    "output_summary_csv": str(tmp_path / "summary.csv"),
+                    "output_failure_csv": str(tmp_path / "failures.csv"),
+                    "output_manifest_json": str(tmp_path / "manifest.json"),
+                    "output_hashes_json": str(tmp_path / "hashes.json"),
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = CliRunner().invoke(app, ["eval", "--suite", "gaia_mini", "--config", str(config)])
+    assert result.exit_code == 2, result.output
+    assert json.loads(result.stderr)["code"] == "unsupported_judge_mode"
+    assert not (tmp_path / "run.db").exists()
+    assert not (tmp_path / "manifest.json").exists()
+    assert rows.read_text(encoding="utf-8") == "previous report\n"

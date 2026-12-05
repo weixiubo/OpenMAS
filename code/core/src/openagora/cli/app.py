@@ -127,6 +127,12 @@ def eval_command(
         if suite not in {"qa_mini", "gaia_mini"}:
             raise ConfigurationError("Only --suite qa_mini|gaia_mini is implemented", code="invalid_suite")
         cfg = _load_with_override(config, provider_mode=provider_mode)
+        if cfg.eval.judge_mode != "rule":
+            raise ConfigurationError(
+                "The eval command supports rule judging only. For hybrid GAIA evaluation, use "
+                "openagora_experiments.suites.gaia_mini.run_gaia_mini_ablation.",
+                code="unsupported_judge_mode",
+            )
         require_run_resources(cfg, evaluation=True)
         engine = _build_engine(cfg)
         dataset = _load_jsonl(cfg.eval.dataset_path, limit=cfg.eval.sample_limit)
