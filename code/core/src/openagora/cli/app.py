@@ -133,6 +133,7 @@ def eval_command(
                 "openagora_experiments.suites.gaia_mini.run_gaia_mini_ablation.",
                 code="unsupported_judge_mode",
             )
+        _validate_eval_paths(cfg, Path(config))
         require_run_resources(cfg, evaluation=True)
         engine = _build_engine(cfg)
         dataset = _load_jsonl(cfg.eval.dataset_path, limit=cfg.eval.sample_limit)
@@ -300,6 +301,36 @@ def _load_with_override(config: str, *, provider_mode: Literal["mock", "live", "
     provider_payload = cfg.provider.model_dump(mode="json")
     provider_payload["provider_mode"] = provider_mode
     return cfg.model_copy(update={"provider": cfg.provider.model_validate(provider_payload)})
+
+
+def _validate_eval_paths(cfg: RunConfig, config_path: Path) -> None:
+    inputs = {"config": config_path, "dataset_path": Path(cfg.eval.dataset_path), "db_path": Path(cfg.paths.db_path)}
+    outputs = {
+        "output_csv": Path(cfg.eval.output_csv),
+        "output_summary_csv": Path(cfg.eval.output_summary_csv),
+        "output_failure_csv": Path(cfg.eval.output_failure_csv),
+        "output_manifest_json": Path(cfg.eval.output_manifest_json),
+        "output_hashes_json": Path(cfg.eval.output_hashes_json),
+    }
+    paths: dict[Path, str] = {}
+    identities: dict[tuple[int, int], str] = {}
+    for label, path in {**inputs, **outputs}.items():
+        resolved = path.resolve()
+        previous = paths.get(resolved)
+        try:
+            metadata = resolved.stat()
+        except FileNotFoundError:
+            pass
+        else:
+            identity = (metadata.st_dev, metadata.st_ino)
+            previous = previous or identities.get(identity)
+            identities[identity] = label
+        if previous is not None:
+            raise ConfigurationError(
+                f"Evaluation paths {previous} and {label} refer to the same file: {resolved}",
+                code="eval_path_collision",
+            )
+        paths[resolved] = label
 
 
 def _eval_rows(

@@ -402,3 +402,39 @@ def test_simple_eval_rejects_hybrid_judge_without_running_or_writing(tmp_path) -
     assert not (tmp_path / "run.db").exists()
     assert not (tmp_path / "manifest.json").exists()
     assert rows.read_text(encoding="utf-8") == "previous report\n"
+
+
+@pytest.mark.parametrize("conflict", ["dataset", "config", "report", "hardlink"])
+def test_eval_rejects_colliding_paths_before_touching_inputs(tmp_path, conflict) -> None:
+    task = {"task_id": "fixture", "prompt": "What is 2 + 3?", "metadata": {"reference_answer": "5"}}
+    dataset = tmp_path / "tasks.jsonl"
+    source = json.dumps(task) + "\n"
+    dataset.write_text(source, encoding="utf-8")
+    config = tmp_path / "config.yaml"
+    rows, summary = tmp_path / "rows.csv", tmp_path / "summary.csv"
+    if conflict == "hardlink":
+        rows.hardlink_to(dataset)
+    configured_rows = {"dataset": dataset, "config": config, "report": summary, "hardlink": rows}[conflict]
+    yaml_data = yaml.safe_dump(
+        {
+            "provider": {"provider_mode": "mock"},
+            "paths": {"db_path": str(tmp_path / "run.db"), "artifacts_dir": str(tmp_path / "artifacts")},
+            "task": task,
+            "eval": {
+                "dataset_path": str(dataset),
+                "output_csv": str(configured_rows),
+                "output_summary_csv": str(summary),
+                "output_failure_csv": str(tmp_path / "failures.csv"),
+                "output_manifest_json": str(tmp_path / "manifest.json"),
+                "output_hashes_json": str(tmp_path / "hashes.json"),
+            },
+        }
+    )
+    config.write_text(yaml_data, encoding="utf-8")
+
+    result = CliRunner().invoke(app, ["eval", "--suite", "qa_mini", "--config", str(config)])
+    assert result.exit_code == 2, result.output
+    assert json.loads(result.stderr)["code"] == "eval_path_collision"
+    assert not (tmp_path / "run.db").exists() and not summary.exists()
+    assert config.read_text(encoding="utf-8") == yaml_data
+    assert dataset.read_text(encoding="utf-8") == source

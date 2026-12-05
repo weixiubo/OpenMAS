@@ -32,7 +32,9 @@ provider and checks that the result belongs to the requested run.
 The `eval` command processes up to `eval.sample_limit` nonblank dataset rows
 in file order (40 by default). Set the limit in the run configuration. This command
 supports rule-based judging only. For hybrid GAIA judging, use
-`openagora_experiments.suites.gaia_mini.run_gaia_mini_ablation` instead.
+`openagora_experiments.suites.gaia_mini.run_gaia_mini_ablation` instead. The
+evaluation configuration, dataset, run database, and report outputs must
+use distinct paths.
 The `manifest verify` command also checks the manifest, event log and result
 against the hashes recorded at completion. Missing or mismatched hashes prevent
 a successful verification, including when comparing a second run. The `export`
