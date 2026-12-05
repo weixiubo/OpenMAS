@@ -252,6 +252,9 @@ def export_command(
         cfg = load_run_config(config)
         store = SQLiteStore(cfg.paths.db_path)
         run = _require_run(store, run_id)
+        if not _run_artifact_hashes_match(run):
+            typer.echo(f"Run {run_id} artifacts do not match the saved hashes; export was not written.", err=True)
+            raise typer.Exit(code=int(ExitCode.VALIDATION_ERROR))
 
         if output is None:
             output_path = Path(cfg.paths.artifacts_dir).resolve() / "exports" / f"{run_id}.zip"
@@ -266,6 +269,8 @@ def export_command(
             output_path=output_path,
         )
         typer.echo(str(exported))
+    except typer.Exit:
+        raise
     except Exception as exc:
         _exit_with_error(exc)
 

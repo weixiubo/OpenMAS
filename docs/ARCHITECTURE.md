@@ -33,7 +33,9 @@ The `eval` command processes up to `eval.sample_limit` nonblank dataset rows
 in file order (40 by default). Set the limit in the run configuration.
 The `manifest verify` command also checks the manifest, event log and result
 against the hashes recorded at completion. Missing or mismatched hashes prevent
-a successful verification, including when comparing a second run.
+a successful verification, including when comparing a second run. The `export`
+command checks the saved hashes before writing a bundle and leaves an existing
+bundle unchanged if validation fails.
 CLI modules adapt files and options into domain objects. Optional experiment
 imports occur when a command selects them.
 

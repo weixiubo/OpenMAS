@@ -337,3 +337,33 @@ def test_replay_rejects_result_file_from_another_run(tmp_path) -> None:
     assert replayed.exit_code == 2, replayed.output
     assert json.loads(replayed.stderr)["code"] == "result_identity_mismatch"
     assert result_path.read_bytes() == other_bytes
+
+
+def test_cli_export_rejects_changed_records_without_overwriting_bundle(tmp_path) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        yaml.safe_dump(
+            {
+                "provider": {"provider_mode": "mock"},
+                "paths": {"db_path": str(tmp_path / "run.db"), "artifacts_dir": str(tmp_path / "artifacts")},
+                "task": {"task_id": "fixture", "prompt": "What is 2 + 3?", "metadata": {"reference_answer": "5"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    runner = CliRunner()
+    executed = runner.invoke(app, ["run", "--config", str(config)])
+    assert executed.exit_code == 0
+    record = json.loads(executed.stdout)
+    output = tmp_path / "bundle.zip"
+    args = ["export", "--run-id", record["run_id"], "--config", str(config), "--output", str(output)]
+    first = runner.invoke(app, args)
+    assert first.exit_code == 0, first.output
+    previous = output.read_bytes()
+    result_path = Path(record["manifest_path"]).with_name("result.json")
+    result_path.write_bytes(result_path.read_bytes() + b"\n")
+
+    rejected = runner.invoke(app, args)
+    assert rejected.exit_code == 5, rejected.output
+    assert "do not match the saved hashes" in rejected.stderr
+    assert output.read_bytes() == previous
