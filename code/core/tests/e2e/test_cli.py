@@ -101,6 +101,8 @@ def test_cli_run_replay_eval_template_doctor_manifest_export(tmp_path) -> None:
     assert verify_result.exit_code == 0
     verify_payload = json.loads(verify_result.stdout)
     assert verify_payload["config_hash_match"]
+    assert verify_payload["artifact_hashes_match"]
+    assert verify_payload["compare_artifact_hashes_match"]
     assert verify_payload["fingerprint_match"]
 
     export_path = tmp_path / "bundle.zip"
@@ -209,3 +211,44 @@ def test_bundle_export_rejects_output_that_is_a_source(tmp_path) -> None:
             result_path=result,
         )
     assert result.read_text(encoding="utf-8") == "{}\n"
+
+
+@pytest.mark.parametrize("changed", ["result.json", "events.jsonl", "manifest.json", "hashes.json"])
+@pytest.mark.parametrize("compare", [False, True])
+def test_manifest_verify_rejects_changes_to_recorded_files(tmp_path, changed, compare) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        yaml.safe_dump(
+            {
+                "provider": {"provider_mode": "mock"},
+                "paths": {"db_path": str(tmp_path / "db.sqlite3"), "artifacts_dir": str(tmp_path / "runs")},
+                "toggles": {"enable_cache": False},
+                "task": {"task_id": "fixture", "prompt": "What is 2 + 3?", "metadata": {"reference_answer": "5"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    runner = CliRunner()
+    run = runner.invoke(app, ["run", "--config", str(config)])
+    assert run.exit_code == 0
+    record = json.loads(run.stdout)
+    command = ["manifest", "verify", "--config", str(config), "--run-id", record["run_id"]]
+    if compare:
+        other = runner.invoke(app, ["run", "--config", str(config)])
+        assert other.exit_code == 0
+        record = json.loads(other.stdout)
+        command += ["--compare-run-id", record["run_id"]]
+
+    changed_path = Path(record["manifest_path"]).with_name(changed)
+    if changed == "hashes.json":
+        changed_path.unlink()
+    else:
+        original = changed_path.read_bytes()
+        changed_path.write_bytes(original + b"\n")
+
+    check = runner.invoke(app, command)
+    assert check.exit_code == 5, check.stdout
+    payload = json.loads(check.stdout)
+    assert payload["status"] == "mismatch"
+    field = "compare_artifact_hashes_match" if compare else "artifact_hashes_match"
+    assert payload[field] is False

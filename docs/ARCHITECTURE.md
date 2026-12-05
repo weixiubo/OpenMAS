@@ -27,6 +27,9 @@ ranking and interleaved image-unique allocation in a defined order.
 
 The CLI exposes `doctor`, `demo`, `run --config` and `reproduce`, together
 with `replay`, `eval`, `manifest verify`, `export` and `template validate`.
+The `manifest verify` command also checks the manifest, event log and result
+against the hashes recorded at completion. Missing or mismatched hashes prevent
+a successful verification, including when comparing a second run.
 CLI modules adapt files and options into domain objects. Optional experiment
 imports occur when a command selects them.
 

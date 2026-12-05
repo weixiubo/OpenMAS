@@ -27,6 +27,7 @@ from openagora.utils.artifacts import (
     export_run_bundle,
     fingerprint_run_result,
     read_run_result,
+    recorded_hashes_match,
     write_hash_manifest,
 )
 from openagora.utils.audit import assert_event_integrity
@@ -209,6 +210,7 @@ def manifest_verify_command(
             "events_path": str(events_path),
             "result_path": str(result_path),
             "config_hash_match": config_match,
+            "artifact_hashes_match": _run_artifact_hashes_match(run),
             "fingerprint": fingerprint,
             "event_count": integrity["event_count"],
             "redacted_hits": integrity["redacted_hits"],
@@ -216,6 +218,7 @@ def manifest_verify_command(
         }
 
         fingerprint_match = True
+        compare_hashes_match = True
         if compare_run_id:
             other_run = _require_run(store, compare_run_id)
             other_result = read_run_result(Path(str(other_run["result_path"])))
@@ -224,8 +227,10 @@ def manifest_verify_command(
             payload["compare_fingerprint"] = other_fp
             fingerprint_match = fingerprint == other_fp
             payload["fingerprint_match"] = fingerprint_match
+            compare_hashes_match = _run_artifact_hashes_match(other_run)
+            payload["compare_artifact_hashes_match"] = compare_hashes_match
 
-        matches = config_match and fingerprint_match
+        matches = config_match and payload["artifact_hashes_match"] and fingerprint_match and compare_hashes_match
         payload["status"] = "ok" if matches else "mismatch"
         typer.echo(json.dumps(payload, ensure_ascii=False))
         if not matches:
@@ -388,6 +393,14 @@ def _load_jsonl(path: str) -> list[dict[str, Any]]:
                 continue
             out.append(json.loads(text))
     return out
+
+
+def _run_artifact_hashes_match(run: dict[str, Any]) -> bool:
+    hash_path = run.get("artifact_hashes_path")
+    return recorded_hashes_match(
+        Path(str(hash_path)) if hash_path else None,
+        [Path(str(run[key])) for key in ("manifest_path", "events_path", "result_path")],
+    )
 
 
 def _require_run(store: SQLiteStore, run_id: str) -> dict[str, Any]:

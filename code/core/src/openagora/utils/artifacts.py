@@ -27,6 +27,23 @@ def write_hash_manifest(path: Path, hashes: dict[str, str]) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def recorded_hashes_match(path: Path | None, artifacts: list[Path]) -> bool:
+    """Check files against the hash manifest saved when the run completed."""
+    if path is None:
+        return False
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(payload, dict):
+        return False
+    hashes = payload.get("hashes")
+    if not isinstance(hashes, dict) or payload.get("manifest_hash") != sha256_json(hashes):
+        return False
+    actual = build_file_hashes(artifacts)
+    return len(actual) == len(artifacts) and hashes == actual
+
+
 def fingerprint_run_result(result: RunResult) -> str:
     """Return stable fingerprint for deterministic replay checks."""
     payload = {
