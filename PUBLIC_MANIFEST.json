@@ -803,8 +803,8 @@
     },
     {
       "path": "code/experiments/tests/test_configured_stage.py",
-      "sha256": "2a19a284472afd3b5a2d0b811fa38c193fd1e08609f74808a375ff6734d1906e",
-      "bytes": 4407
+      "sha256": "f892ff2c671004374a0068ea5a05ac2a4b161c803b4d9be305479b0159c28a3f",
+      "bytes": 5478
     },
     {
       "path": "code/experiments/tests/test_egor_answer_only_verifier_v8.py",
@@ -1038,8 +1038,8 @@
     },
     {
       "path": "docs/RESOURCES.md",
-      "sha256": "1c826a111bcb51f899e78c6a9589ecc9a83aae253ec2be7e7f490e49ca89aca4",
-      "bytes": 2328
+      "sha256": "94df9ddc80640a84316629b2ac30c736a5ba174fbe7c92206a0dc13695a5f91f",
+      "bytes": 3719
     },
     {
       "path": "docs/TEST_MIGRATION.json",

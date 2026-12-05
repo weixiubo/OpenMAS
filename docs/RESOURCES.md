@@ -41,6 +41,34 @@ Diagnostics inspect files and configuration without loading models or starting
 services. For EGOR stages, they check that images referenced by pending tasks
 in the selected subset are present.
 
+### Pin task images and checkpoint files for resumption
+
+The resume manifest binds the task-list file, other configured input files,
+and the run configuration. It does not automatically hash the image files
+referenced by the task list or the contents of the model directory.
+`model_revision` records the selected revision label; it does not verify the
+files at `model_path`.
+
+If these files can change in place, include their expected SHA-256 digests
+in the stage configuration's `input_sha256` mapping before the first run.
+Use one entry per file, including every checkpoint shard and every task
+image required by the run. Compute each digest from the intended file
+with `sha256sum` and use the 64-character hexadecimal value. The mapping
+can use the same resource roots as other paths:
+
+```yaml
+input_sha256:
+  "{data}/images/example.png": "<SHA-256 of this image>"
+  "{models}/example-model/model-00001-of-00002.safetensors": "<SHA-256 of this shard>"
+  "{models}/example-model/model-00002-of-00002.safetensors": "<SHA-256 of this shard>"
+```
+
+Also pin the checkpoint configuration and tokenizer or processor files if
+they are not stored in an immutable snapshot. Both `doctor` and `run` check
+the listed files before model execution. If a file differs, restore the
+original bytes or start a new run with the new inputs; do not update the
+old run's expected digests to bypass the check.
+
 ## Archived research resources
 
 The [artifact guide](ARTIFACTS.md) provides recorded research inputs,

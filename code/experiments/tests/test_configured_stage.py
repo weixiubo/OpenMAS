@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -117,3 +118,26 @@ def test_scheduler_catalog_validates_references(tmp_path):
     path.write_text(json.dumps({"templates": {"broken": {"action_ids": ["missing"]}}}))
     with pytest.raises(ValueError, match="unknown actions"):
         load_scheduler_catalog(path)
+
+
+@pytest.mark.parametrize("changed", ["image", "checkpoint"])
+def test_resume_rechecks_pinned_image_and_checkpoint_bytes(tmp_path, changed):
+    cfg = stage_config(tmp_path)
+    image = tmp_path / "small.png"
+    checkpoint = Path(cfg.model_path) / "model-fixture.bin"
+    checkpoint.write_bytes(b"fixture checkpoint bytes")
+    cfg.input_sha256 = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in (image, checkpoint)}
+    with pytest.raises(KeyboardInterrupt):
+        execute_stage(cfg, provider=Provider(interrupt_at=2))
+
+    output = Path(cfg.output)
+    original = output.read_bytes()
+    cfg.resume = True
+    target = image if changed == "image" else checkpoint
+    target.write_bytes(b"changed bytes at same path")
+    assert any(str(target) in problem for problem in stage_problems(cfg, check_packages=False))
+    provider = Provider()
+    with pytest.raises(ValueError, match="Input checksum mismatch"):
+        execute_stage(cfg, provider=provider)
+    assert provider.calls == []
+    assert output.read_bytes() == original
