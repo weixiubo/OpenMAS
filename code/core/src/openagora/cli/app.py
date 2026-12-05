@@ -135,8 +135,8 @@ def eval_command(
             )
         _validate_eval_paths(cfg, Path(config))
         require_run_resources(cfg, evaluation=True)
+        dataset = _load_eval_tasks(cfg.eval.dataset_path, limit=cfg.eval.sample_limit)
         engine = _build_engine(cfg)
-        dataset = _load_jsonl(cfg.eval.dataset_path, limit=cfg.eval.sample_limit)
         rows = _eval_rows(engine, cfg, dataset, suite=suite)
         _write_rows_csv(cfg.eval.output_csv, rows)
         summary = _summarize_rows(rows)
@@ -336,13 +336,12 @@ def _validate_eval_paths(cfg: RunConfig, config_path: Path) -> None:
 def _eval_rows(
     engine: OpenAGORAEngine,
     cfg: RunConfig,
-    dataset: list[dict[str, Any]],
+    dataset: list[TaskSpec],
     *,
     suite: str,
 ) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    for row in dataset:
-        task = TaskSpec.model_validate(row)
+    for task in dataset:
         result = engine.run(task, cfg)
         expected = str(task.metadata.get("reference_answer", "")).strip()
         answer = str(result.result.get("answer", "")).strip()
@@ -426,17 +425,25 @@ def _normalized_match(predicted: str, expected: str) -> bool:
     return e in p or p == e
 
 
-def _load_jsonl(path: str, *, limit: int) -> list[dict[str, Any]]:
-    out: list[dict[str, Any]] = []
-    with Path(path).open("r", encoding="utf-8") as fp:
-        for line in fp:
+def _load_eval_tasks(path: str, *, limit: int) -> list[TaskSpec]:
+    tasks: list[TaskSpec] = []
+    with Path(path).open("r", encoding="utf-8-sig") as fp:
+        for line_number, line in enumerate(fp, start=1):
             text = line.strip().lstrip("\ufeff")
             if not text:
                 continue
-            out.append(json.loads(text))
-            if len(out) >= limit:
+            try:
+                tasks.append(TaskSpec.model_validate_json(text))
+            except ValueError as exc:
+                raise ConfigurationError(
+                    f"Invalid evaluation task in {path} at line {line_number}; expected a JSON task record.",
+                    code="invalid_eval_task",
+                ) from exc
+            if len(tasks) >= limit:
                 break
-    return out
+    if not tasks:
+        raise ConfigurationError(f"Empty evaluation dataset: {path}", code="empty_eval_dataset")
+    return tasks
 
 
 def _run_artifact_hashes_match(run: dict[str, Any]) -> bool:

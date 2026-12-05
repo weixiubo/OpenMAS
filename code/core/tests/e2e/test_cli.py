@@ -438,3 +438,42 @@ def test_eval_rejects_colliding_paths_before_touching_inputs(tmp_path, conflict)
     assert not (tmp_path / "run.db").exists() and not summary.exists()
     assert config.read_text(encoding="utf-8") == yaml_data
     assert dataset.read_text(encoding="utf-8") == source
+
+
+@pytest.mark.parametrize("bad_input", ["empty", "missing_field", "invalid_json"])
+def test_eval_validates_selected_tasks_before_starting_any(tmp_path, bad_input) -> None:
+    task = {"task_id": "fixture", "prompt": "What is 2 + 3?", "metadata": {"reference_answer": "5"}}
+    dataset = tmp_path / "tasks.jsonl"
+    broken = {
+        "empty": "\n\n",
+        "missing_field": json.dumps(task) + "\n" + json.dumps({"task_id": "no-prompt"}) + "\n",
+        "invalid_json": json.dumps(task) + "\n" + "{not json}\n",
+    }[bad_input]
+    dataset.write_text(broken, encoding="utf-8")
+    config = tmp_path / "config.yaml"
+    rows = tmp_path / "rows.csv"
+    rows.write_text("previous report\n", encoding="utf-8")
+    cfg = {
+        "provider": {"provider_mode": "mock"},
+        "paths": {"db_path": str(tmp_path / "run.db"), "artifacts_dir": str(tmp_path / "artifacts")},
+        "task": task,
+        "eval": {
+            "dataset_path": str(dataset),
+            "output_csv": str(rows),
+            "output_summary_csv": str(tmp_path / "summary.csv"),
+            "output_failure_csv": str(tmp_path / "failures.csv"),
+            "output_manifest_json": str(tmp_path / "manifest.json"),
+            "output_hashes_json": str(tmp_path / "hashes.json"),
+        },
+    }
+    config.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    result = CliRunner().invoke(app, ["eval", "--suite", "qa_mini", "--config", str(config)])
+    assert result.exit_code == 2, result.output
+    error = json.loads(result.stderr)
+    assert error["code"] == ("empty_eval_dataset" if bad_input == "empty" else "invalid_eval_task")
+    assert str(dataset) in error["message"]
+    if bad_input != "empty":
+        assert "line 2" in error["message"]
+    assert not (tmp_path / "run.db").exists()
+    assert not (tmp_path / "artifacts").exists()
+    assert rows.read_text(encoding="utf-8") == "previous report\n"
