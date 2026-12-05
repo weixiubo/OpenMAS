@@ -61,7 +61,12 @@ def register_project_commands(app: typer.Typer) -> None:
         typer.echo(json.dumps(result, ensure_ascii=False))
 
     @app.command("reproduce")
-    def reproduce(evidence: Annotated[Path | None, typer.Option("--evidence")] = None) -> None:
+    def reproduce(
+        evidence: Annotated[Path | None, typer.Option("--evidence")] = None,
+        recompute_bootstrap: Annotated[
+            bool, typer.Option("--recompute-bootstrap", help="Recompute the paired bootstrap confidence interval")
+        ] = False,
+    ) -> None:
         """Verify the sealed EGOR-v10 rows and recompute paired outcome counts."""
         try:
             from openagora_experiments.reproduction import verify_evidence
@@ -69,7 +74,9 @@ def register_project_commands(app: typer.Typer) -> None:
             typer.echo("Install openagora-experiments (uv sync in the OpenMAS workspace).", err=True)
             raise typer.Exit(code=3) from exc
         try:
-            typer.echo(json.dumps(verify_evidence(evidence), ensure_ascii=False))
+            typer.echo(
+                json.dumps(verify_evidence(evidence, recompute_bootstrap=recompute_bootstrap), ensure_ascii=False)
+            )
         except (OSError, ValueError) as exc:
             typer.echo(str(exc), err=True)
             raise typer.Exit(code=5) from exc

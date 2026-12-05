@@ -106,3 +106,45 @@ def test_experiment_doctor_keeps_catalog_and_run_fails_before_outputs(tmp_path):
     assert run.exit_code == 3
     assert "resource_preflight_failed" in run.output
     assert not (tmp_path / "runs").exists()
+
+
+def test_reproduce_option_checks_recomputed_bootstrap(tmp_path):
+    from hashlib import sha256
+
+    expected_ci = {"ci95_low": 1.0, "ci95_high": 1.0}
+    row = b"source,baseline_quality,v10_quality,accept_overwrite\nfixture,0,1,true\n"
+    gate = {
+        "task_denominator": 1,
+        "pooled": {
+            "v10": {"wins": 1, "losses": 0, "ties": 0, "quality_delta": 1.0, **expected_ci},
+            "accepted_overwrites": 1,
+        },
+        "passed": True,
+        "criteria": [{"passed": True}],
+        "bootstrap": {"samples": 5, "seed": 1},
+    }
+
+    def write_record(filename, data):
+        path = tmp_path / filename
+        path.write_bytes(data)
+        path.with_suffix(".sha256").write_text(sha256(data).hexdigest(), encoding="utf-8")
+
+    write_record("task_rows.csv", row)
+    write_record("confirmation_gate.json", json.dumps(gate).encode())
+    args = ["reproduce", "--evidence", str(tmp_path), "--recompute-bootstrap"]
+    runner = CliRunner()
+    matched = runner.invoke(app, args)
+    assert matched.exit_code == 0, matched.output
+    assert json.loads(matched.stdout)["bootstrap_interval"] == [1.0, 1.0]
+    assert json.loads(matched.stdout)["bootstrap_interval_status"].startswith("recomputed")
+
+    gate["pooled"]["v10"]["ci95_high"] = 1.5
+    write_record("confirmation_gate.json", json.dumps(gate).encode())
+    mismatched = runner.invoke(app, args)
+    assert mismatched.exit_code == 5
+    assert "Recomputed bootstrap interval differs" in mismatched.stderr
+
+    (tmp_path / "task_rows.sha256").write_text("\n", encoding="utf-8")
+    invalid = runner.invoke(app, args)
+    assert invalid.exit_code == 5
+    assert "Invalid SHA-256 record: task_rows.sha256" in invalid.stderr

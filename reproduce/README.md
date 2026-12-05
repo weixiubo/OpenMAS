@@ -15,7 +15,17 @@ The panel contains 5 wins, 1 loss and 794 ties, with a quality delta of 0.005
 and 7 accepted overwrites. The primary confirmation did not meet its
 preregistered confidence-interval and overwrite-breadth criteria. The verifier
 checks the recorded bootstrap interval through its evidence bindings;
-outcome arithmetic is recomputed from the task rows.
+outcome arithmetic is recomputed from the task rows. To recompute the pooled
+95% interval on the CPU using the recorded seed and 100,000 paired resamples,
+run:
+
+```sh
+uv run --no-sync openagora reproduce --recompute-bootstrap
+```
+
+The command compares the recomputed interval with the frozen confirmation
+record. It does not rerun models, alter the published evidence, or change
+the recorded scientific conclusion.
 
 ## Experiment execution
 
