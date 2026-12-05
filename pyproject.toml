@@ -17,9 +17,9 @@ openagora-experiments = { workspace = true }
 [dependency-groups]
 dev = [
   "pytest==8.4.2", "pytest-cov==6.3.0", "mypy==1.20.2",
-  "ruff==0.16.10", "pillow==12.3.0", "build>=1.2,<2",
+  "ruff==0.16.10", "pillow==13.0.0", "build>=1.2,<2",
 ]
-inference = ["transformers>=4.57,<6", "torch>=2.6,<3", "accelerate>=1.6,<2", "pillow>=10,<13", "qwen-vl-utils>=0.0.11,<1"]
+inference = ["transformers>=4.57,<6", "torch>=2.6,<3", "accelerate>=1.6,<2", "pillow>=13,<14", "qwen-vl-utils>=0.0.11,<1"]
 services = ["openai>=1.51,<2"]
 
 [tool.pytest.ini_options]
