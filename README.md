@@ -1,9 +1,25 @@
 # OpenMAS
 
-OpenMAS provides **OpenAGORA**, a multi-agent runtime, and **EGOR**, an
-experimental framework for evidence repair and candidate-blind overwrite
-decisions. The `openagora` and `openagora-experiments` packages share one
-Python 3.11 workspace.
+When a second pass proposes a different answer, is there enough independent
+evidence to replace the first? **EGOR** is OpenMAS's research framework for
+studying when to repair missing evidence and when to keep the original
+answer. **OpenAGORA** provides the multi-agent runtime. The two packages
+share a Python 3.11 workspace.
+
+## Verify the published result
+
+From the repository root, run the standard-library verifier with Python 3.11:
+
+```sh
+python3.11 reproduce/verify.py
+```
+
+No environment setup, model weights, GPU, or network access is required after
+checkout. The verifier checks the supplied files and recomputes the paired
+outcomes for 800 tasks: **5 wins, 1 loss, and 794 ties**. The recorded
+confirmation did not meet its prespecified criteria. See the
+[reproduction guide](reproduce/README.md) for the criteria, the optional
+confidence-interval recomputation, and how to run new experiments.
 
 ## Research artifacts
 
