@@ -9,12 +9,12 @@ from pathlib import Path
 from uuid import uuid4
 
 from openagora.config.models import RunConfig
-from openagora.core.errors import normalize_error
+from openagora.core.errors import ConfigurationError, normalize_error
 from openagora.core.interfaces import Observer
 from openagora.core.observers import CompositeObserver, JsonlObserver, RedactingObserver, StorageObserver
 from openagora.storage.sqlite_store import SQLiteStore
 from openagora.types import RunEvent, RunResult, TaskSpec
-from openagora.utils.artifacts import build_file_hashes, write_hash_manifest
+from openagora.utils.artifacts import build_file_hashes, read_run_result, write_hash_manifest
 from openagora.utils.audit import assert_event_integrity
 from openagora.utils.repro import build_manifest, write_manifest
 
@@ -112,3 +112,22 @@ class RunRecording:
             status="failed",
             result_path=str(self.result_path),
         )
+
+
+def load_recorded_result(store: SQLiteStore, run_id: str) -> RunResult:
+    """Load the persisted result without initializing a model or provider."""
+    run = store.get_run(run_id)
+    if run is None:
+        raise ConfigurationError(f"Run ID not found: {run_id}", code="run_id_not_found")
+    if run.get("status") != "completed":
+        raise ConfigurationError(f"Run is not completed: {run_id}", code="run_not_completed")
+    result_path = run.get("result_path")
+    if not result_path:
+        raise ConfigurationError(f"No saved result for run: {run_id}", code="result_missing")
+    result = read_run_result(Path(str(result_path)))
+    if result.run_id != run_id:
+        raise ConfigurationError(
+            f"Saved result belongs to run {result.run_id}, not the requested run {run_id}.",
+            code="result_identity_mismatch",
+        )
+    return result

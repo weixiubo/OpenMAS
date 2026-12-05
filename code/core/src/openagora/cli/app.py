@@ -17,6 +17,7 @@ from openagora.config.loader import dump_config, load_run_config
 from openagora.config.models import RunConfig
 from openagora.core.engine import OpenAGORAEngine
 from openagora.core.errors import ConfigurationError, normalize_error
+from openagora.core.recording import load_recorded_result
 from openagora.plugins.registry import build_default_registry
 from openagora.resources import resolve_paths
 from openagora.storage.sqlite_store import SQLiteStore
@@ -105,8 +106,7 @@ def replay_command(
     """Replay one completed run from persisted artifact."""
     try:
         cfg = load_run_config(config)
-        engine = _build_engine(cfg)
-        result = engine.replay(run_id)
+        result = load_recorded_result(SQLiteStore(cfg.paths.db_path), run_id)
         typer.echo(json.dumps(result.model_dump(mode="json"), ensure_ascii=False))
     except Exception as exc:
         _exit_with_error(exc)

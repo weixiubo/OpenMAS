@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 from openagora.config.models import RunConfig
 from openagora.core.interfaces import ModelProvider, Observer, TaskAdapter, ToolAdapter
-from openagora.core.recording import RunRecording
+from openagora.core.recording import RunRecording, load_recorded_result
 from openagora.mechanisms.caching import CacheLifecycleManager
 from openagora.mechanisms.negotiation import NegotiationLoop
 from openagora.mechanisms.ot_alignment import FixedPrototypeScorer, OTAlignmentScorer
@@ -128,15 +125,7 @@ class OpenAGORAEngine:
 
     def replay(self, run_id: str) -> RunResult:
         """Replay a completed run from persisted artifact only."""
-        run = self._store.get_run(run_id)
-        if run is None:
-            raise KeyError(f"run_id not found: {run_id}")
-        result_path = run.get("result_path")
-        if not result_path:
-            raise KeyError(f"run_id has no result_path: {run_id}")
-        with Path(result_path).open("r", encoding="utf-8") as fp:
-            payload = json.load(fp)
-        return RunResult.model_validate(payload)
+        return load_recorded_result(self._store, run_id)
 
     def _compute_metrics(
         self,

@@ -288,3 +288,52 @@ def test_cli_eval_respects_configured_sample_limit(tmp_path, suite) -> None:
     rows = (tmp_path / "rows.csv").read_text(encoding="utf-8")
     assert "fixture-0" in rows and "fixture-1" in rows and "fixture-2" not in rows
     assert len(list((tmp_path / "runs").iterdir())) == 2
+
+
+def test_replay_uses_saved_data_without_a_model_provider(tmp_path) -> None:
+    config = tmp_path / "config.yaml"
+    payload = {
+        "provider": {"provider_mode": "mock"},
+        "paths": {"db_path": str(tmp_path / "run.db"), "artifacts_dir": str(tmp_path / "artifacts")},
+        "task": {"task_id": "fixture", "prompt": "What is 2 + 3?", "metadata": {"reference_answer": "5"}},
+    }
+    config.write_text(yaml.safe_dump(payload), encoding="utf-8")
+    runner = CliRunner()
+    executed = runner.invoke(app, ["run", "--config", str(config)])
+    assert executed.exit_code == 0
+    record = json.loads(executed.stdout)
+    payload["provider"] = {"provider_mode": "live", "name": "unavailable-provider"}
+    config.write_text(yaml.safe_dump(payload), encoding="utf-8")
+
+    replayed = runner.invoke(app, ["replay", "--run-id", record["run_id"], "--config", str(config)])
+    assert replayed.exit_code == 0, replayed.output
+    assert json.loads(replayed.stdout) == record
+
+
+def test_replay_rejects_result_file_from_another_run(tmp_path) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        yaml.safe_dump(
+            {
+                "provider": {"provider_mode": "mock"},
+                "paths": {"db_path": str(tmp_path / "run.db"), "artifacts_dir": str(tmp_path / "artifacts")},
+                "task": {"task_id": "fixture", "prompt": "What is 2 + 3?", "metadata": {"reference_answer": "5"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    runner = CliRunner()
+    records = []
+    for _ in range(2):
+        executed = runner.invoke(app, ["run", "--config", str(config)])
+        assert executed.exit_code == 0
+        records.append(json.loads(executed.stdout))
+    first, second = records
+    result_path = Path(first["manifest_path"]).with_name("result.json")
+    other_bytes = Path(second["manifest_path"]).with_name("result.json").read_bytes()
+    result_path.write_bytes(other_bytes)
+
+    replayed = runner.invoke(app, ["replay", "--run-id", first["run_id"], "--config", str(config)])
+    assert replayed.exit_code == 2, replayed.output
+    assert json.loads(replayed.stderr)["code"] == "result_identity_mismatch"
+    assert result_path.read_bytes() == other_bytes
